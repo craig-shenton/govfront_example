@@ -1,0 +1,73 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l">Submission record</span>
+      <h1 class="govuk-heading-l">{{ submission.reference }}</h1>
+
+      <p class="govuk-body">
+        {{ govukTag({ text: submission.categoryLabel }) }}
+        <span class="govuk-body-s govuk-!-margin-left-2">Submitted {{ submission.createdAtFormatted }}</span>
+      </p>
+
+      {% set topicsHtml %}
+        <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
+          {% for label in submission.topicLabels %}
+            <li>{{ label }}</li>
+          {% endfor %}
+        </ul>
+      {% endset %}
+
+      {{ govukSummaryList({
+        rows: [
+          {
+            key: { text: "Full name" },
+            value: { text: submission.fullName }
+          },
+          {
+            key: { text: "Email address" },
+            value: { text: submission.email }
+          },
+          {
+            key: { text: "Contact preference" },
+            value: { text: submission.contactPreferenceDisplay }
+          },
+          {
+            key: { text: "Category" },
+            value: { text: submission.categoryLabel }
+          },
+          {
+            key: { text: "Date of event or observation" },
+            value: { text: submission.eventDateFormatted }
+          },
+          {
+            key: { text: "Summary" },
+            value: { html: '<span class="app-pre-wrap">' + (submission.summary | escape) + '</span>' }
+          },
+          {
+            key: { text: "Topic areas" },
+            value: { html: topicsHtml }
+          },
+          {
+            key: { text: "Declaration" },
+            value: { text: "Confirmed" if submission.declarationConfirmed else "Not confirmed" }
+          }
+        ]
+      }) }}
+
+      <form method="post" action="/submissions/{{ submission.reference }}/delete">
+        <div class="govuk-button-group">
+          {{ govukButton({
+            text: "Delete submission",
+            classes: "govuk-button--warning"
+          }) }}
+          <a class="govuk-link" href="/submissions">Return to all submissions</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      {% if deletedReference %}
+        {{ govukNotificationBanner({
+          type: "success",
+          text: "Submission " + deletedReference + " has been deleted."
+        }) }}
+      {% endif %}
+
+      <h1 class="govuk-heading-xl">Collected submissions</h1>
+
+      <div class="govuk-grid-row">
+        <div class="govuk-grid-column-one-quarter">
+          <div class="app-stat-card">
+            <span class="govuk-heading-l app-stat-card__value">{{ stats.total }}</span>
+            <span class="govuk-body-s">Total submissions</span>
+          </div>
+        </div>
+        <div class="govuk-grid-column-one-quarter">
+          <div class="app-stat-card">
+            <span class="govuk-heading-l app-stat-card__value">{{ stats.byCategory["service-feedback"] or 0 }}</span>
+            <span class="govuk-body-s">Service feedback</span>
+          </div>
+        </div>
+        <div class="govuk-grid-column-one-quarter">
+          <div class="app-stat-card">
+            <span class="govuk-heading-l app-stat-card__value">{{ stats.byCategory["research-survey"] or 0 }}</span>
+            <span class="govuk-body-s">User research</span>
+          </div>
+        </div>
+        <div class="govuk-grid-column-one-quarter">
+          <div class="app-stat-card">
+            <span class="govuk-heading-l app-stat-card__value">{{ stats.byCategory["data-incident"] or 0 }}</span>
+            <span class="govuk-body-s">Data quality issues</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-filter-panel">
+        <h2 class="govuk-heading-m">Filter and export</h2>
+        <form method="get" action="/submissions" class="govuk-grid-row">
+          <div class="govuk-grid-column-one-half">
+            {{ govukInput({
+              id: "search",
+              name: "search",
+              label: { text: "Search by reference, name, email, or summary" },
+              value: filters.search
+            }) }}
+          </div>
+          <div class="govuk-grid-column-one-third">
+            {% set selectItems = [{ value: "", text: "All categories", selected: not filters.category }] %}
+            {% for cat in categories %}
+              {% set _ = selectItems.push({
+                value: cat.value,
+                text: cat.text,
+                selected: filters.category == cat.value
+              }) %}
+            {% endfor %}
+
+            {{ govukSelect({
+              id: "category",
+              name: "category",
+              label: { text: "Category" },
+              items: selectItems
+            }) }}
+          </div>
+          <div class="govuk-grid-column-full">
+            <div class="govuk-button-group">
+              {{ govukButton({
+                text: "Apply filters"
+              }) }}
+              {% if filters.search or filters.category %}
+                <a class="govuk-link" href="/submissions">Clear filters</a>
+              {% endif %}
+              <a class="govuk-button govuk-button--secondary" href="/submissions/export.csv{{ exportQuery }}">
+                Download CSV
+              </a>
+              <a class="govuk-button govuk-button--secondary" href="/submissions/export.json{{ exportQuery }}">
+                Download JSON
+              </a>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <p class="govuk-body">
+        Showing <strong>{{ submissions.length }}</strong> of <strong>{{ filteredCount }}</strong> matching submission{% if filteredCount != 1 %}s{% endif %}.
+      </p>
+
+      {% if submissions.length %}
+        {% set tableRows = [] %}
+        {% for item in submissions %}
+          {% set refLink %}
+            <a class="govuk-link" href="/submissions/{{ item.reference }}">{{ item.reference }}</a>
+          {% endset %}
+          {% set categoryTag %}
+            {{ govukTag({ text: item.categoryLabel }) }}
+          {% endset %}
+          {% set _ = tableRows.push([
+            { html: refLink },
+            { text: item.fullName },
+            { html: categoryTag },
+            { text: item.eventDateFormatted },
+            { text: item.createdAtFormatted }
+          ]) %}
+        {% endfor %}
+
+        {{ govukTable({
+          head: [
+            { text: "Reference" },
+            { text: "Submitted by" },
+            { text: "Category" },
+            { text: "Event date" },
+            { text: "Submitted at" }
+          ],
+          rows: tableRows
+        }) }}
+      {% else %}
+        <p class="govuk-body">
+          No submissions match the current filter. <a class="govuk-link" href="/questions/personal-details">Submit a new report</a>.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

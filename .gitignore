@@ -1,0 +1,8 @@
+node_modules/
+public/assets/
+public/stylesheets/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

@@ -1,0 +1,104 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary and errorSummary.length %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorSummary
+        }) }}
+      {% endif %}
+
+      <span class="govuk-caption-l">Step 2 of 3</span>
+      <h1 class="govuk-heading-l">Submission details</h1>
+
+      <form method="post" action="/questions/submission-details" novalidate>
+        {% if returnTo %}
+          <input type="hidden" name="returnTo" value="{{ returnTo }}">
+        {% endif %}
+
+        {% set categoryItems = [] %}
+        {% for item in categories %}
+          {% set _ = categoryItems.push({
+            value: item.value,
+            text: item.text,
+            hint: { text: item.hint },
+            checked: values.category == item.value
+          }) %}
+        {% endfor %}
+
+        {{ govukRadios({
+          idPrefix: "category",
+          name: "category",
+          fieldset: {
+            legend: {
+              text: "What type of information are you submitting?",
+              classes: "govuk-fieldset__legend--m"
+            }
+          },
+          items: categoryItems,
+          errorMessage: { text: errors.category } if errors.category
+        }) }}
+
+        {% set dateFields = errors.eventDateFields or {} %}
+        {{ govukDateInput({
+          id: "eventDate",
+          namePrefix: "eventDate",
+          fieldset: {
+            legend: {
+              text: "When did the event or observation occur?",
+              classes: "govuk-fieldset__legend--m"
+            }
+          },
+          hint: {
+            text: "For example, 29 11 2026"
+          },
+          errorMessage: { text: errors.eventDate } if errors.eventDate,
+          items: [
+            {
+              name: "day",
+              classes: "govuk-input--width-2" + (" govuk-input--error" if dateFields.day else ""),
+              value: values.eventDateDay
+            },
+            {
+              name: "month",
+              classes: "govuk-input--width-2" + (" govuk-input--error" if dateFields.month else ""),
+              value: values.eventDateMonth
+            },
+            {
+              name: "year",
+              classes: "govuk-input--width-4" + (" govuk-input--error" if dateFields.year else ""),
+              value: values.eventDateYear
+            }
+          ]
+        }) }}
+
+        {{ govukCharacterCount({
+          name: "summary",
+          id: "summary",
+          maxlength: 1000,
+          rows: 6,
+          value: values.summary,
+          label: {
+            text: "Provide a summary of your data or observation",
+            classes: "govuk-label--m"
+          },
+          hint: {
+            text: "Include key metrics, context, or specific issues observed. Do not include passwords or sensitive payment details."
+          },
+          errorMessage: { text: errors.summary } if errors.summary
+        }) }}
+
+        {{ govukButton({
+          text: "Continue"
+        }) }}
+      </form>
+    </div>
+  </div>
+{% endblock %}

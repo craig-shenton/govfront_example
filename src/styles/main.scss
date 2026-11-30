@@ -1,0 +1,25 @@
+$govuk-assets-path: "/assets/";
+
+@import "govuk-frontend/dist/govuk/index";
+
+.app-stat-card {
+  border-top: 4px solid govuk-colour("blue");
+  background-color: govuk-colour("light-grey");
+  padding: govuk-spacing(4);
+  margin-bottom: govuk-spacing(4);
+}
+
+.app-stat-card__value {
+  display: block;
+  margin-bottom: govuk-spacing(1);
+}
+
+.app-filter-panel {
+  background-color: govuk-colour("light-grey");
+  padding: govuk-spacing(4);
+  margin-bottom: govuk-spacing(6);
+}
+
+.app-pre-wrap {
+  white-space: pre-wrap;
+}

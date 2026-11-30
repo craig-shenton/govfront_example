@@ -1,0 +1,55 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-xl">Submit a data collection report</h1>
+
+      <p class="govuk-body">
+        Use this service to submit structured feedback, research findings, or data quality reports.
+      </p>
+
+      <p class="govuk-body">It takes around 3 minutes to complete. You will be asked for:</p>
+
+      <ul class="govuk-list govuk-list--bullet">
+        <li>your name, email address, and preferred contact method</li>
+        <li>the category, relevant date, and a written summary</li>
+        <li>related topic areas and confirmation of your declaration</li>
+      </ul>
+
+      {{ govukInsetText({
+        text: "You will be able to review and change all of your answers before submitting."
+      }) }}
+
+      {{ govukButton({
+        text: "Start now",
+        href: "/questions/personal-details",
+        isStartButton: true
+      }) }}
+
+      <h2 class="govuk-heading-m govuk-!-margin-top-6">Before you start</h2>
+      <p class="govuk-body">
+        All submitted records are stored securely in the local SQLite database and can be reviewed or exported from the
+        <a class="govuk-link" href="/submissions">submissions dashboard</a>.
+      </p>
+    </div>
+
+    <div class="govuk-grid-column-one-third">
+      <aside class="govuk-prototype-kit-common-templates-related-items" role="complementary">
+        <h2 class="govuk-heading-m" id="subsection-title">Related actions</h2>
+        <nav role="navigation" aria-labelledby="subsection-title">
+          <ul class="govuk-list govuk-!-font-size-16">
+            <li>
+              <a class="govuk-link" href="/submissions">View collected submissions ({{ totalSubmissions }})</a>
+            </li>
+            <li>
+              <a class="govuk-link" href="/submissions/export.csv">Download CSV export</a>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {{ govukPanel({
+        titleText: "Submission complete",
+        html: "Your reference number<br><strong>" + submission.reference + "</strong>"
+      }) }}
+
+      <p class="govuk-body">
+        Your data collection report has been saved to the database.
+      </p>
+
+      <h2 class="govuk-heading-m">What happens next</h2>
+      <p class="govuk-body">
+        You can quote reference <strong>{{ submission.reference }}</strong> if you need to look up or export this record later.
+      </p>
+
+      <p class="govuk-body">
+        <a class="govuk-link" href="/submissions/{{ submission.reference }}">View your submitted record</a>
+      </p>
+      <p class="govuk-body">
+        <a class="govuk-link" href="/">Submit another report</a> or
+        <a class="govuk-link" href="/submissions">view all submissions</a>.
+      </p>
+    </div>
+  </div>
+{% endblock %}
