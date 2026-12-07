@@ -6,7 +6,6 @@ import session from 'express-session';
 import helmet from 'helmet';
 import nunjucks from 'nunjucks';
 import { createDatabase } from './db/database.js';
-import { demoSubmissions } from './db/demoSubmissions.js';
 import { createAdminRoutes } from './routes/adminRoutes.js';
 import { createFormRoutes } from './routes/formRoutes.js';
 
@@ -18,19 +17,19 @@ const rootDir = path.resolve(__dirname, '..');
  * @param {object} [options]
  * @param {string} [options.dbPath]
  * @param {string} [options.sessionSecret]
+ * @param {object[]} [options.initialSubmissions] Submissions to add if the database is empty
  */
 export function createApp({
   dbPath = path.join(rootDir, 'data', 'submissions.sqlite'),
-  sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')
+  sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+  initialSubmissions = []
 } = {}) {
   const app = express();
   const onRender = process.env.RENDER === 'true';
   if (onRender) {
     app.set('trust proxy', 1);
   }
-  const db = createDatabase(dbPath, {
-    initialSubmissions: onRender ? demoSubmissions : []
-  });
+  const db = createDatabase(dbPath, { initialSubmissions });
 
   app.locals.db = db;
 
