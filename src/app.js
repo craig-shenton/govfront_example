@@ -78,6 +78,7 @@ export function createApp({
       noCache: process.env.NODE_ENV !== 'production'
     }
   );
+  nunjucksEnv.addGlobal('govukRebrand', true);
   app.set('view engine', 'njk');
   app.set('nunjucksEnv', nunjucksEnv);
 
