@@ -6,6 +6,7 @@ import session from 'express-session';
 import helmet from 'helmet';
 import nunjucks from 'nunjucks';
 import { createDatabase } from './db/database.js';
+import { demoSubmissions } from './db/demoSubmissions.js';
 import { createAdminRoutes } from './routes/adminRoutes.js';
 import { createFormRoutes } from './routes/formRoutes.js';
 
@@ -23,7 +24,13 @@ export function createApp({
   sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')
 } = {}) {
   const app = express();
-  const db = createDatabase(dbPath);
+  const onRender = process.env.RENDER === 'true';
+  if (onRender) {
+    app.set('trust proxy', 1);
+  }
+  const db = createDatabase(dbPath, {
+    initialSubmissions: onRender ? demoSubmissions : []
+  });
 
   app.locals.db = db;
 

@@ -92,8 +92,10 @@ function buildFilterClause({ search = '', category = '' } = {}) {
 /**
  * Initialize SQLite database and return submission data access methods.
  * @param {string} dbPath
+ * @param {object} [options]
+ * @param {object[]} [options.initialSubmissions] Submissions to add if the database is empty
  */
-export function createDatabase(dbPath) {
+export function createDatabase(dbPath, { initialSubmissions = [] } = {}) {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
@@ -269,6 +271,22 @@ export function createDatabase(dbPath) {
 
   function close() {
     db.close();
+  }
+
+  if (initialSubmissions.length) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (totalCountStmt.get().count === 0) {
+        for (const submission of initialSubmissions) {
+          createSubmission(submission);
+        }
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      close();
+      throw error;
+    }
   }
 
   return {
