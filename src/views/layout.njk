@@ -8,7 +8,11 @@
 {% block pageTitle %}
   {%- if errorSummary and errorSummary.length %}Error: {% endif -%}
   {%- if pageTitle %}{{ pageTitle }} - {% endif -%}
-  {{ serviceName }} - GOV.UK
+  {{ serviceName }} - DEMO
+{% endblock %}
+
+{% block headIcons %}
+  <link rel="icon" href="/demo.svg" type="image/svg+xml">
 {% endblock %}
 
 {% block head %}
@@ -16,9 +20,15 @@
 {% endblock %}
 
 {% block header %}
-  {{ govukHeader({
-    homepageUrl: "/"
-  }) }}
+  <header class="govuk-header">
+    <div class="govuk-header__container govuk-width-container">
+      <div class="govuk-header__logo">
+        <a class="govuk-header__link govuk-header__link--homepage" href="/">
+          <span class="govuk-header__product-name govuk-!-font-weight-bold">DEMO</span><span class="govuk-visually-hidden"> home</span>
+        </a>
+      </div>
+    </div>
+  </header>
   {{ govukServiceNavigation({
     serviceName: serviceName,
     serviceUrl: "/",
@@ -51,6 +61,21 @@
       href: backLinkHref
     }) }}
   {% endif %}
+{% endblock %}
+
+{% block footer %}
+  <footer class="govuk-footer">
+    <div class="govuk-width-container">
+      <div class="govuk-footer__meta">
+        <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
+          Unofficial demo. Submissions are public. Use fictional information only.
+        </div>
+        <div class="govuk-footer__meta-item">
+          <a class="govuk-footer__link" href="https://github.com/craig-shenton/govfront_example">Source code</a>
+        </div>
+      </div>
+    </div>
+  </footer>
 {% endblock %}
 
 {% block bodyEnd %}

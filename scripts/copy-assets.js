@@ -9,11 +9,10 @@ const publicAssetsDir = path.join(rootDir, 'public', 'assets');
 
 fs.mkdirSync(publicAssetsDir, { recursive: true });
 
-// Copy GOV.UK Frontend fonts, images, manifest, and rebrand assets
-fs.cpSync(path.join(govukDistDir, 'assets'), publicAssetsDir, {
-  recursive: true,
-  force: true
-});
+// Remove branded assets left by earlier builds.
+for (const entry of ['fonts', 'images', 'manifest.json', 'rebrand']) {
+  fs.rmSync(path.join(publicAssetsDir, entry), { recursive: true, force: true });
+}
 
 // Copy GOV.UK Frontend JavaScript bundle and sourcemap
 for (const filename of ['govuk-frontend.min.js', 'govuk-frontend.min.js.map']) {
@@ -23,4 +22,4 @@ for (const filename of ['govuk-frontend.min.js', 'govuk-frontend.min.js.map']) {
   );
 }
 
-console.log('Copied GOV.UK Frontend assets to public/assets');
+console.log('Copied GOV.UK Frontend JavaScript to public/assets');

@@ -1,5 +1,6 @@
 @use "govuk-frontend/dist/govuk/index" as govuk with (
-  $govuk-assets-path: "/assets/"
+  $govuk-assets-path: "/assets/",
+  $govuk-font-family: (Arial, sans-serif)
 );
 
 .app-stat-card {
