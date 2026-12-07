@@ -1,0 +1,45 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">Your account</h1>
+
+      {{ govukSummaryList({
+        rows: [
+          { key: { text: "Username" }, value: { text: currentAccount.id } },
+          { key: { text: "Account type" }, value: { text: currentAccount.displayName } },
+          { key: { text: "Sign-in route" }, value: { text: signInRoute } }
+        ]
+      }) }}
+
+      <h2 class="govuk-heading-m">Use the service</h2>
+      <ul class="govuk-list govuk-list--spaced">
+        <li><a class="govuk-link" href="/collections">Browse collections</a></li>
+        {% if permissions.canSubmit %}
+          <li><a class="govuk-link" href="{{ '/check-your-answers' if hasDefaultDraft else '/questions/personal-details' }}">{{ "Continue your submission" if hasDefaultDraft else "Start a submission" }}</a></li>
+        {% endif %}
+        {% if permissions.canReview %}
+          <li><a class="govuk-link" href="/submissions">View submissions</a></li>
+        {% endif %}
+        {% if permissions.canManageCollections %}
+          <li><a class="govuk-link" href="/manage/collections">Manage collections</a></li>
+        {% endif %}
+      </ul>
+
+      {% if hasDraft %}
+        <p class="govuk-body">Your unfinished submission will be cleared if you switch accounts or sign out.</p>
+      {% endif %}
+
+      <form method="post" action="/sign-out">
+        <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+        <div class="govuk-button-group">
+          {{ govukButton({ text: "Sign out", classes: "govuk-button--secondary" }) }}
+          <a class="govuk-link" href="/sign-in">Switch demo account</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

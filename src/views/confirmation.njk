@@ -10,21 +10,28 @@
       }) }}
 
       <p class="govuk-body">
-        Your data collection report has been saved to the database.
+        {% if version %}
+          You submitted <strong>{{ version.title }}</strong> (version {{ version.number }}).
+        {% else %}
+          Your report has been submitted.
+        {% endif %}
       </p>
 
       <h2 class="govuk-heading-m">What happens next</h2>
       <p class="govuk-body">
-        You can quote reference <strong>{{ submission.reference }}</strong> if you need to look up or export this record later.
+        Keep reference <strong>{{ submission.reference }}</strong> if you need to ask about this report.
       </p>
 
-      <p class="govuk-body">
-        <a class="govuk-link" href="/submissions/{{ submission.reference }}">View your submitted record</a>
-      </p>
-      <p class="govuk-body">
-        <a class="govuk-link" href="/">Submit another report</a> or
-        <a class="govuk-link" href="/submissions">view all submissions</a>.
-      </p>
+      {% if permissions.canSubmit and not archived %}
+        <p class="govuk-body">
+          <a class="govuk-link" href="{{ startHref }}">Submit another report</a>
+        </p>
+      {% endif %}
+      {% if permissions.canReview %}
+        <p class="govuk-body">
+          <a class="govuk-link" href="{{ submissionsHref }}">View all submissions</a>
+        </p>
+      {% endif %}
     </div>
   </div>
 {% endblock %}

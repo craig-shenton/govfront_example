@@ -5,51 +5,67 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <h1 class="govuk-heading-xl">Submit a data collection report</h1>
+      {% if version %}
+        <span class="govuk-caption-xl">Version {{ version.number }}</span>
+      {% endif %}
+      <h1 class="govuk-heading-xl">{{ version.title if version else "Submit a data collection report" }}</h1>
 
-      <p class="govuk-body">
-        Use this service to submit structured feedback, research findings, or data quality reports.
-      </p>
+      {% if version and version.description %}
+        <p class="govuk-body">{{ version.description }}</p>
+      {% elif not version %}
+        <p class="govuk-body">Use this service to submit structured feedback, research findings, or data quality reports.</p>
+      {% endif %}
 
-      <p class="govuk-body">It takes around 3 minutes to complete. You will be asked for:</p>
+      {% if archived %}
+        {{ govukInsetText({
+          text: "This collection is closed to new reports. You can finish any report you have already started." if hasDraft else "This collection is closed to new reports."
+        }) }}
+      {% endif %}
 
-      <ul class="govuk-list govuk-list--bullet">
-        <li>your name, email address, and preferred contact method</li>
-        <li>the category, relevant date, and a written summary</li>
-        <li>related topic areas and confirmation of your declaration</li>
-      </ul>
-
-      {{ govukInsetText({
-        text: "You will be able to review and change all of your answers before submitting."
-      }) }}
-
-      {{ govukButton({
-        text: "Start now",
-        href: "/questions/personal-details",
-        isStartButton: true
-      }) }}
-
-      <h2 class="govuk-heading-m govuk-!-margin-top-6">Before you start</h2>
-      <p class="govuk-body">
-        All submitted records are stored securely in the local SQLite database and can be reviewed or exported from the
-        <a class="govuk-link" href="/submissions">submissions dashboard</a>.
-      </p>
-    </div>
-
-    <div class="govuk-grid-column-one-third">
-      <aside class="govuk-prototype-kit-common-templates-related-items" role="complementary">
-        <h2 class="govuk-heading-m" id="subsection-title">Related actions</h2>
-        <nav role="navigation" aria-labelledby="subsection-title">
-          <ul class="govuk-list govuk-!-font-size-16">
-            <li>
-              <a class="govuk-link" href="/submissions">View collected submissions ({{ totalSubmissions }})</a>
-            </li>
-            <li>
-              <a class="govuk-link" href="/submissions/export.csv">Download CSV export</a>
-            </li>
+      {% if permissions.canSubmit and formHref %}
+        {% if not hasDraft and moduleTitles.length %}
+          <p class="govuk-body">The form asks for:</p>
+          <ul class="govuk-list govuk-list--bullet">
+            {% for title in moduleTitles %}
+              <li>{{ title }}</li>
+            {% endfor %}
           </ul>
-        </nav>
-      </aside>
+        {% endif %}
+        {{ govukInsetText({
+          text: "You can review and change your answers before submitting."
+        }) }}
+        {{ govukButton({
+          text: "Continue your report" if hasDraft else "Start now",
+          href: formHref,
+          isStartButton: not hasDraft
+        }) }}
+      {% elif permissions.canReview %}
+        {{ govukButton({ text: "View submissions", href: submissionsHref }) }}
+      {% elif permissions.canSubmit %}
+        {% if not archived %}
+          <p class="govuk-body">There is no published form available for this collection.</p>
+        {% endif %}
+      {% elif currentAccount %}
+        <p class="govuk-body">This account has not been given access to the collection. Switch accounts to try another role.</p>
+      {% else %}
+        <p class="govuk-body">Choose a fictional account to try the service.</p>
+        {{ govukButton({
+          text: "Sign in to start",
+          href: "/sign-in",
+          isStartButton: true
+        }) }}
+      {% endif %}
     </div>
+
+    {% if formHref and permissions.canReview %}
+      <div class="govuk-grid-column-one-third">
+        <aside aria-labelledby="subsection-title">
+          <h2 class="govuk-heading-m" id="subsection-title">Related actions</h2>
+          <ul class="govuk-list">
+            <li><a class="govuk-link" href="{{ submissionsHref }}">View collected submissions</a></li>
+          </ul>
+        </aside>
+      </div>
+    {% endif %}
   </div>
 {% endblock %}

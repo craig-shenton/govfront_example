@@ -1,0 +1,34 @@
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+
+{% set dateFields = errors.eventDateFields or {} %}
+{{ govukDateInput({
+  id: "eventDate",
+  namePrefix: "eventDate",
+  fieldset: {
+    legend: {
+      text: eventDateLabel,
+      classes: "govuk-fieldset__legend--m"
+    }
+  },
+  hint: {
+    text: "For example, 29 11 2026"
+  },
+  errorMessage: { text: errors.eventDate } if errors.eventDate,
+  items: [
+    {
+      name: "day",
+      classes: "govuk-input--width-2" + (" govuk-input--error" if dateFields.day else ""),
+      value: values.eventDateDay
+    },
+    {
+      name: "month",
+      classes: "govuk-input--width-2" + (" govuk-input--error" if dateFields.month else ""),
+      value: values.eventDateMonth
+    },
+    {
+      name: "year",
+      classes: "govuk-input--width-4" + (" govuk-input--error" if dateFields.year else ""),
+      value: values.eventDateYear
+    }
+  ]
+}) }}

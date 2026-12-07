@@ -23,3 +23,21 @@ export const demoSubmissions = examples.map(([fullName, category, summary, topic
   topics: [topic],
   declarationConfirmed: true
 }));
+
+export const demoDisruptionAnswers = {
+  'personal-details': {
+    fullName: 'Demo NHS reporter',
+    email: 'nhs-reporter@example.com',
+    contactPreference: 'email',
+    phoneNumber: ''
+  },
+  'disruption-details': {
+    serviceName: 'Demo appointments service',
+    eventDateDay: '12',
+    eventDateMonth: '11',
+    eventDateYear: '2026',
+    eventDate: '2026-11-12',
+    impact: 'significant',
+    summary: 'DEMO-EXAMPLE. A network outage delayed the appointment booking service.'
+  }
+};

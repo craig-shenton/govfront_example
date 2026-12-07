@@ -1,0 +1,33 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">Collections</h1>
+      {% if collections.length %}
+        {% for collection in collections %}
+          <div class="govuk-!-margin-bottom-6">
+            <h2 class="govuk-heading-m govuk-!-margin-bottom-2">{{ collection.title }}</h2>
+            {% if collection.archived %}
+              <p class="govuk-body">{{ govukTag({ text: "Archived", classes: "govuk-tag--grey" }) }}</p>
+            {% endif %}
+            {% if collection.description %}
+              <p class="govuk-body">{{ collection.description }}</p>
+            {% endif %}
+            <ul class="govuk-list">
+              {% if collection.startHref %}
+                <li><a class="govuk-link" href="{{ collection.startHref }}">{{ collection.startLabel }}<span class="govuk-visually-hidden"> for {{ collection.title }}</span></a></li>
+              {% endif %}
+              {% if collection.submissionsHref %}
+                <li><a class="govuk-link" href="{{ collection.submissionsHref }}">View submissions<span class="govuk-visually-hidden"> for {{ collection.title }}</span></a></li>
+              {% endif %}
+            </ul>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="govuk-body">You do not have access to any published collections.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

@@ -1,267 +1,259 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
-import {
-  CONTACT_PREFERENCES,
-  SUBMISSION_CATEGORIES,
-  TOPIC_OPTIONS,
-  formatGovUkDate,
-  getOptionLabel
-} from '../constants/formOptions.js';
-import {
-  validatePersonalDetails,
-  validatePreferences,
-  validateSubmissionDetails
-} from '../validation/formValidator.js';
+import { requireCsrfToken, requirePermission } from '../auth/access.js';
+import { formModules, getAnswerSections, renderFormStep } from '../collections/formModules.js';
 
-function getDraft(req) {
-  if (!req.session.formDraft) {
-    req.session.formDraft = {};
-  }
-  return req.session.formDraft;
+const requireContributor = requirePermission('canSubmit');
+
+function draftKey(collectionId) {
+  return `collection:${collectionId}`;
 }
 
-function getIncompleteStepPath(draft) {
-  if (!draft.personalDetails) {
-    return '/questions/personal-details';
-  }
-  if (!draft.submissionDetails) {
-    return '/questions/submission-details';
-  }
-  if (!draft.preferences) {
-    return '/questions/preferences';
-  }
-  return null;
+function findDraft(req) {
+  const { collectionId, workspaceId } = req.access.scope;
+  const draft = req.session.collectionDrafts?.[draftKey(collectionId)];
+  return draft?.ownerAccountId === req.access.account.id && draft.workspaceId === workspaceId
+    ? draft
+    : null;
 }
 
-function getSafeReturnTarget(returnTo) {
-  return returnTo === 'check-your-answers' ? '/check-your-answers' : null;
+function startDraft(req, version) {
+  const { collectionId, workspaceId } = req.access.scope;
+  const draft = {
+    ownerAccountId: req.access.account.id,
+    workspaceId,
+    versionId: version.id,
+    submissionKey: randomUUID(),
+    answers: {}
+  };
+  req.session.collectionDrafts ??= {};
+  req.session.collectionDrafts[draftKey(collectionId)] = draft;
+  return draft;
 }
 
-function buildSummaryViewModel(draft) {
-  const { personalDetails, submissionDetails, preferences } = draft;
-  const contactLabel = getOptionLabel(CONTACT_PREFERENCES, personalDetails.contactPreference);
-  const contactPreferenceDisplay =
-    personalDetails.contactPreference === 'phone' && personalDetails.phoneNumber
-      ? `${contactLabel} (${personalDetails.phoneNumber})`
-      : contactLabel;
-
+function pathsFor(base) {
   return {
-    fullName: personalDetails.fullName,
-    email: personalDetails.email,
-    contactPreferenceDisplay,
-    categoryLabel: getOptionLabel(SUBMISSION_CATEGORIES, submissionDetails.category),
-    eventDateFormatted: formatGovUkDate(submissionDetails.eventDate),
-    summary: submissionDetails.summary,
-    topicLabels: preferences.topics.map((topic) => getOptionLabel(TOPIC_OPTIONS, topic))
+    start: base || '/',
+    step: key => `${base}/questions/${key}`,
+    review: `${base}/check-your-answers`,
+    receipt: reference => `${base}/confirmation/${encodeURIComponent(reference)}`,
+    submissions: `${base}/submissions`
   };
 }
 
-/**
- * Create router for the multi-step data collection journey.
- * @param {ReturnType<import('../db/database.js').createDatabase>} db
- */
+function renderError(res, status, heading, message) {
+  return res.status(status).render('error.njk', { pageTitle: heading, heading, message });
+}
+
+function missingCollection(res) {
+  return renderError(res, 404, 'Collection not found', 'There is no published form available for this collection.');
+}
+
+function staleForm(res) {
+  return renderError(res, 409, 'The form has changed', 'Return to the collection start page and open the form again.');
+}
+
+function firstIncomplete(version, draft) {
+  return version.modules.find(key => !draft || !Object.hasOwn(draft.answers, key));
+}
+
+function legacySubmissionData(answers) {
+  const main = answers['submission-details'] || answers['disruption-details'];
+  return {
+    fullName: '',
+    email: '',
+    contactPreference: '',
+    category: '',
+    eventDate: '',
+    summary: '',
+    ...answers['personal-details'],
+    ...main,
+    ...answers.preferences
+  };
+}
+
 export function createFormRoutes(db) {
   const router = express.Router();
+  router.use(['/questions', '/check-your-answers', '/confirmation'], requireContributor);
 
-  router.get('/', (req, res) => {
-    const stats = db.getStats();
-    res.render('start.njk', {
+  function getCollection(req) {
+    const { collectionId, workspaceId } = req.access.scope;
+    return db.getCollection(collectionId, workspaceId);
+  }
+
+  function getVersion(req, versionId) {
+    const { collectionId, workspaceId } = req.access.scope;
+    return db.getCollectionVersion(collectionId, versionId, workspaceId);
+  }
+
+  function showStart(req, res, next) {
+    const paths = pathsFor(req.baseUrl);
+    const { account, permissions } = req.access;
+
+    if (req.baseUrl && !permissions.canSubmit && !permissions.canReview) {
+      return requireContributor(req, res, next);
+    }
+
+    // Anonymous visitors see generic copy, not editable metadata from the local workspace.
+    const collection = account && (permissions.canSubmit || permissions.canReview) ? getCollection(req) : null;
+    if (req.baseUrl && !collection?.published) return missingCollection(res);
+
+    const draft = permissions.canSubmit ? findDraft(req) : null;
+    const draftVersion = draft ? getVersion(req, draft.versionId) : null;
+    const version = draftVersion || collection?.published;
+    const firstModule = version?.modules[0];
+    const formHref = draftVersion
+      ? paths.review
+      : firstModule && !collection.archivedAt ? paths.step(firstModule) : '';
+    const moduleTitles = (version?.modules || [])
+      .filter(key => Object.hasOwn(formModules, key))
+      .map(key => formModules[key].title);
+
+    return res.render('start.njk', {
       pageTitle: 'Start',
       currentSection: 'form',
-      totalSubmissions: stats.total
+      version,
+      moduleTitles,
+      formHref,
+      hasDraft: Boolean(draftVersion),
+      archived: Boolean(collection?.archivedAt),
+      submissionsHref: paths.submissions
     });
-  });
+  }
 
-  // Step 1: Personal details
-  router.get('/questions/personal-details', (req, res) => {
-    const draft = getDraft(req);
-    const returnTo = req.query.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
+  router.get(['/', '/start'], showStart);
 
-    res.render('personal-details.njk', {
-      pageTitle: 'Your details',
-      currentSection: 'form',
-      backLinkHref: returnTo ? '/check-your-answers' : '/',
+  function loadJourney(req, res, next) {
+    const collection = getCollection(req);
+    if (!collection?.published) return missingCollection(res);
+
+    const draft = findDraft(req);
+    if (collection.archivedAt && !draft) {
+      return renderError(res, 410, 'This collection is closed', 'This collection no longer accepts new reports.');
+    }
+    const version = draft ? getVersion(req, draft.versionId) : collection.published;
+    if (!version) return staleForm(res);
+    if (!version.modules.length || version.modules.some(key => !Object.hasOwn(formModules, key))) {
+      return next(new Error('Published collection has invalid form modules'));
+    }
+
+    req.journey = { version, draft };
+    return next();
+  }
+
+  function checkPostedVersion(req, res, next) {
+    const posted = req.body?.collectionVersion;
+    // Legacy requests may omit this field. Values sent by a rendered form must still match its version.
+    if (posted !== undefined && posted !== String(req.journey.version.number)) return staleForm(res);
+    return next();
+  }
+
+  function loadStep(req, res, next) {
+    const moduleKey = req.params.moduleKey;
+    const paths = pathsFor(req.baseUrl);
+    const { version, draft } = req.journey;
+    const index = version.modules.indexOf(moduleKey);
+    if (index < 0) {
+      return renderError(res, 404, 'Question not found', 'This question is not part of this version of the collection.');
+    }
+    const missingEarlier = version.modules.slice(0, index).find(key => !draft || !Object.hasOwn(draft.answers, key));
+    if (missingEarlier) return res.redirect(paths.step(missingEarlier));
+
+    const returnTarget = req.method === 'POST' ? req.body?.returnTo : req.query.returnTo;
+    const returnTo = returnTarget === 'check-your-answers' ? returnTarget : '';
+    req.moduleStep = { moduleKey, index, paths, returnTo };
+    req.journey.draft = draft || startDraft(req, version);
+    return next();
+  }
+
+  function showStep(req, res, result) {
+    const { moduleKey, index, paths, returnTo } = req.moduleStep;
+    const { draft, version } = req.journey;
+    const previous = index > 0 ? paths.step(version.modules[index - 1]) : paths.start;
+    return renderFormStep(res, {
+      ...result,
+      moduleKey,
+      position: index + 1,
+      total: version.modules.length,
+      collectionTitle: version.title,
+      versionNumber: version.number,
+      formAction: paths.step(moduleKey),
+      backLinkHref: returnTo ? paths.review : previous,
       returnTo,
-      contactPreferences: CONTACT_PREFERENCES,
-      values: draft.personalDetails || {},
-      errors: {},
-      errorSummary: []
+      values: result?.values || draft.answers[moduleKey]
     });
+  }
+
+  router.get('/questions/:moduleKey', loadJourney, loadStep, (req, res) => showStep(req, res));
+  router.post('/questions/:moduleKey', requireCsrfToken, loadJourney, checkPostedVersion, loadStep, (req, res) => {
+    const { moduleKey, index, paths, returnTo } = req.moduleStep;
+    const { draft, version } = req.journey;
+    const result = formModules[moduleKey].validate(req.body);
+    if (!result.isValid) return showStep(req, res.status(400), result);
+
+    draft.answers[moduleKey] = result.values;
+    const nextKey = version.modules[index + 1];
+    return res.redirect(returnTo || !nextKey ? paths.review : paths.step(nextKey));
   });
 
-  router.post('/questions/personal-details', (req, res) => {
-    const result = validatePersonalDetails(req.body);
-    const returnTo = req.body.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
+  router.get('/check-your-answers', loadJourney, (req, res) => {
+    const paths = pathsFor(req.baseUrl);
+    const { version, draft } = req.journey;
+    const missing = firstIncomplete(version, draft);
+    if (missing) return res.redirect(paths.step(missing));
 
-    if (!result.isValid) {
-      return res.status(400).render('personal-details.njk', {
-        pageTitle: 'Your details',
-        currentSection: 'form',
-        backLinkHref: returnTo ? '/check-your-answers' : '/',
-        returnTo,
-        contactPreferences: CONTACT_PREFERENCES,
-        values: result.values,
-        errors: result.errors,
-        errorSummary: result.errorSummary
-      });
-    }
-
-    const draft = getDraft(req);
-    draft.personalDetails = result.values;
-
-    const nextTarget = getSafeReturnTarget(returnTo) || '/questions/submission-details';
-    return res.redirect(nextTarget);
-  });
-
-  // Step 2: Submission details
-  router.get('/questions/submission-details', (req, res) => {
-    const draft = getDraft(req);
-    if (!draft.personalDetails) {
-      return res.redirect('/questions/personal-details');
-    }
-
-    const returnTo = req.query.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
-
-    return res.render('submission-details.njk', {
-      pageTitle: 'Submission details',
-      currentSection: 'form',
-      backLinkHref: returnTo ? '/check-your-answers' : '/questions/personal-details',
-      returnTo,
-      categories: SUBMISSION_CATEGORIES,
-      values: draft.submissionDetails || {},
-      errors: {},
-      errorSummary: []
-    });
-  });
-
-  router.post('/questions/submission-details', (req, res) => {
-    const draft = getDraft(req);
-    if (!draft.personalDetails) {
-      return res.redirect('/questions/personal-details');
-    }
-
-    const result = validateSubmissionDetails(req.body);
-    const returnTo = req.body.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
-
-    if (!result.isValid) {
-      return res.status(400).render('submission-details.njk', {
-        pageTitle: 'Submission details',
-        currentSection: 'form',
-        backLinkHref: returnTo ? '/check-your-answers' : '/questions/personal-details',
-        returnTo,
-        categories: SUBMISSION_CATEGORIES,
-        values: result.values,
-        errors: result.errors,
-        errorSummary: result.errorSummary
-      });
-    }
-
-    draft.submissionDetails = result.values;
-
-    const nextTarget = getSafeReturnTarget(returnTo) || '/questions/preferences';
-    return res.redirect(nextTarget);
-  });
-
-  // Step 3: Topics and declaration
-  router.get('/questions/preferences', (req, res) => {
-    const draft = getDraft(req);
-    if (!draft.personalDetails) {
-      return res.redirect('/questions/personal-details');
-    }
-    if (!draft.submissionDetails) {
-      return res.redirect('/questions/submission-details');
-    }
-
-    const returnTo = req.query.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
-
-    return res.render('preferences.njk', {
-      pageTitle: 'Topics and declaration',
-      currentSection: 'form',
-      backLinkHref: returnTo ? '/check-your-answers' : '/questions/submission-details',
-      returnTo,
-      topicOptions: TOPIC_OPTIONS,
-      values: draft.preferences || {},
-      errors: {},
-      errorSummary: []
-    });
-  });
-
-  router.post('/questions/preferences', (req, res) => {
-    const draft = getDraft(req);
-    if (!draft.personalDetails) {
-      return res.redirect('/questions/personal-details');
-    }
-    if (!draft.submissionDetails) {
-      return res.redirect('/questions/submission-details');
-    }
-
-    const result = validatePreferences(req.body);
-    const returnTo = req.body.returnTo === 'check-your-answers' ? 'check-your-answers' : '';
-
-    if (!result.isValid) {
-      return res.status(400).render('preferences.njk', {
-        pageTitle: 'Topics and declaration',
-        currentSection: 'form',
-        backLinkHref: returnTo ? '/check-your-answers' : '/questions/submission-details',
-        returnTo,
-        topicOptions: TOPIC_OPTIONS,
-        values: result.values,
-        errors: result.errors,
-        errorSummary: result.errorSummary
-      });
-    }
-
-    draft.preferences = result.values;
-    return res.redirect('/check-your-answers');
-  });
-
-  // Check your answers
-  router.get('/check-your-answers', (req, res) => {
-    const draft = getDraft(req);
-    const incompletePath = getIncompleteStepPath(draft);
-    if (incompletePath) {
-      return res.redirect(incompletePath);
-    }
+    const sections = getAnswerSections(version, draft.answers).map(section => ({
+      ...section,
+      changeHref: `${paths.step(section.moduleKey)}?returnTo=check-your-answers`
+    }));
 
     return res.render('check-your-answers.njk', {
       pageTitle: 'Check your answers',
       currentSection: 'form',
-      backLinkHref: '/questions/preferences',
-      summary: buildSummaryViewModel(draft)
+      backLinkHref: paths.step(version.modules.at(-1)),
+      formAction: paths.review,
+      version,
+      sections
     });
   });
 
-  router.post('/check-your-answers', (req, res) => {
-    const draft = getDraft(req);
-    const incompletePath = getIncompleteStepPath(draft);
-    if (incompletePath) {
-      return res.redirect(incompletePath);
-    }
+  router.post('/check-your-answers', requireCsrfToken, loadJourney, checkPostedVersion, (req, res) => {
+    const paths = pathsFor(req.baseUrl);
+    const { version, draft } = req.journey;
+    const missing = firstIncomplete(version, draft);
+    if (missing) return res.redirect(paths.step(missing));
 
-    const submission = db.createSubmission({
-      ...draft.personalDetails,
-      ...draft.submissionDetails,
-      ...draft.preferences
+    const submission = db.createSubmission(legacySubmissionData(draft.answers), {
+      ...req.access.scope,
+      ownerAccountId: req.access.account.id,
+      collectionVersionId: version.id,
+      answers: draft.answers,
+      submissionKey: draft.submissionKey
     });
 
-    req.session.formDraft = {};
-    return res.redirect(`/confirmation/${encodeURIComponent(submission.reference)}`);
+    delete req.session.collectionDrafts[draftKey(req.access.scope.collectionId)];
+    return res.redirect(paths.receipt(submission.reference));
   });
 
-  // Confirmation
   router.get('/confirmation/:reference', (req, res) => {
-    const submission = db.getSubmissionByReference(req.params.reference);
+    const submission = db.getSubmissionByReference(req.params.reference, {
+      ...req.access.scope,
+      ownerAccountId: req.access.account.id
+    });
     if (!submission) {
-      return res.status(404).render('error.njk', {
-        pageTitle: 'Submission not found',
-        heading: 'Submission not found',
-        message: 'We could not find a submission matching that reference number.'
-      });
+      return renderError(res, 404, 'Submission not found', 'We could not find a submission matching that reference number.');
     }
+    const paths = pathsFor(req.baseUrl);
+    const version = getVersion(req, submission.collectionVersionId);
 
     return res.render('confirmation.njk', {
       pageTitle: 'Submission complete',
       currentSection: 'form',
-      submission
+      submission,
+      version,
+      startHref: paths.start,
+      submissionsHref: paths.submissions,
+      archived: Boolean(getCollection(req)?.archivedAt)
     });
   });
 

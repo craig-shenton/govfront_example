@@ -1,0 +1,40 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary and errorSummary.length %}
+        {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorSummary }) }}
+      {% endif %}
+
+      <span class="govuk-caption-l">{% if preview %}Preview · {% else %}{{ collectionTitle }} · {% endif %}Step {{ position }} of {{ total }}</span>
+      <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+      {% if preview %}
+        <p class="govuk-body">This is a preview of {{ collectionTitle }}. You cannot enter or submit answers here.</p>
+        <fieldset class="govuk-fieldset" disabled>
+          <legend class="govuk-visually-hidden">Preview questions</legend>
+      {% else %}
+        <form method="post" action="{{ formAction }}" novalidate>
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+          <input type="hidden" name="collectionVersion" value="{{ versionNumber }}">
+          {% if returnTo %}
+            <input type="hidden" name="returnTo" value="{{ returnTo }}">
+          {% endif %}
+      {% endif %}
+
+      {% block fields %}{% endblock %}
+
+      {% if preview %}
+        </fieldset>
+        {% if previewNextHref %}
+          {{ govukButton({ text: "Next preview step", href: previewNextHref, classes: "govuk-button--secondary" }) }}
+        {% endif %}
+      {% else %}
+        {{ govukButton({ text: "Continue" }) }}
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

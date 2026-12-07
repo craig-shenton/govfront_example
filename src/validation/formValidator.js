@@ -90,7 +90,7 @@ export function validatePersonalDetails(body = {}) {
 /**
  * Validate GOV.UK date input parts (day, month, year) and ensure date is real and not in the future.
  */
-function validateEventDateParts(dayRaw, monthRaw, yearRaw, today = new Date()) {
+export function validateEventDateParts(dayRaw, monthRaw, yearRaw, today = new Date()) {
   const missing = {
     day: !dayRaw,
     month: !monthRaw,

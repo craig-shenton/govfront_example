@@ -5,147 +5,37 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l">{{ version.title }} · version {{ version.number }}</span>
       <h1 class="govuk-heading-l">Check your answers before sending your report</h1>
 
-      <h2 class="govuk-heading-m">Your details</h2>
-      {{ govukSummaryList({
-        rows: [
-          {
-            key: { text: "Full name" },
-            value: { text: summary.fullName },
+      {% for section in sections %}
+        <h2 class="govuk-heading-m">{{ section.title }}</h2>
+        {% set rows = [] %}
+        {% for row in section.rows %}
+          {% set _ = rows.push({
+            key: row.key,
+            value: row.value,
             actions: {
-              items: [
-                {
-                  href: "/questions/personal-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "full name"
-                }
-              ]
+              items: [{
+                href: section.changeHref,
+                text: "Change",
+                visuallyHiddenText: row.key.text | lower
+              }]
             }
-          },
-          {
-            key: { text: "Email address" },
-            value: { text: summary.email },
-            actions: {
-              items: [
-                {
-                  href: "/questions/personal-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "email address"
-                }
-              ]
-            }
-          },
-          {
-            key: { text: "Contact preference" },
-            value: { text: summary.contactPreferenceDisplay },
-            actions: {
-              items: [
-                {
-                  href: "/questions/personal-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "contact preference"
-                }
-              ]
-            }
-          }
-        ]
-      }) }}
-
-      <h2 class="govuk-heading-m">Submission details</h2>
-      {{ govukSummaryList({
-        rows: [
-          {
-            key: { text: "Category" },
-            value: { text: summary.categoryLabel },
-            actions: {
-              items: [
-                {
-                  href: "/questions/submission-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "category"
-                }
-              ]
-            }
-          },
-          {
-            key: { text: "Date of event or observation" },
-            value: { text: summary.eventDateFormatted },
-            actions: {
-              items: [
-                {
-                  href: "/questions/submission-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "date"
-                }
-              ]
-            }
-          },
-          {
-            key: { text: "Summary" },
-            value: { html: '<span class="app-pre-wrap">' + (summary.summary | escape) + '</span>' },
-            actions: {
-              items: [
-                {
-                  href: "/questions/submission-details?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "summary"
-                }
-              ]
-            }
-          }
-        ]
-      }) }}
-
-      <h2 class="govuk-heading-m">Topics and declaration</h2>
-      {% set topicsHtml %}
-        <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
-          {% for label in summary.topicLabels %}
-            <li>{{ label }}</li>
-          {% endfor %}
-        </ul>
-      {% endset %}
-
-      {{ govukSummaryList({
-        rows: [
-          {
-            key: { text: "Topic areas" },
-            value: { html: topicsHtml },
-            actions: {
-              items: [
-                {
-                  href: "/questions/preferences?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "topic areas"
-                }
-              ]
-            }
-          },
-          {
-            key: { text: "Declaration" },
-            value: { text: "Confirmed" },
-            actions: {
-              items: [
-                {
-                  href: "/questions/preferences?returnTo=check-your-answers",
-                  text: "Change",
-                  visuallyHiddenText: "declaration"
-                }
-              ]
-            }
-          }
-        ]
-      }) }}
+          }) %}
+        {% endfor %}
+        {{ govukSummaryList({ rows: rows }) }}
+      {% endfor %}
 
       <h2 class="govuk-heading-m">Now send your report</h2>
       <p class="govuk-body">
         By submitting this report you confirm that, to the best of your knowledge, the details you are providing are correct.
       </p>
 
-      <form method="post" action="/check-your-answers" novalidate>
-        {{ govukButton({
-          text: "Accept and send"
-        }) }}
+      <form method="post" action="{{ formAction }}" novalidate>
+        <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+        <input type="hidden" name="collectionVersion" value="{{ version.number }}">
+        {{ govukButton({ text: "Accept and send" }) }}
       </form>
     </div>
   </div>

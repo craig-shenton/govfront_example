@@ -1,0 +1,57 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary and errorSummary.length %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorSummary
+        }) }}
+      {% endif %}
+
+      {% if provider %}
+        <span class="govuk-caption-l">Simulated sign-in</span>
+        <h1 class="govuk-heading-l">{{ provider.label }}</h1>
+        <p class="govuk-body">{{ provider.description }}</p>
+        <form method="post" action="/sign-in/{{ provider.id }}" novalidate>
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+
+          {% set items = [] %}
+          {% for account in accounts %}
+            {% set _ = items.push({
+              value: account.id,
+              text: account.displayName,
+              hint: { text: "Username: " ~ account.id ~ ". " ~ account.description }
+            }) %}
+          {% endfor %}
+
+          {{ govukRadios({
+            name: "accountId",
+            idPrefix: "accountId",
+            fieldset: {
+              legend: { text: "Choose a fictional account", classes: "govuk-fieldset__legend--m" }
+            },
+            hint: { text: "This demonstration does not ask for a work email or password." },
+            errorMessage: { text: accountError } if accountError,
+            items: items
+          }) }}
+
+          {{ govukButton({ text: "Continue" }) }}
+        </form>
+      {% else %}
+        <h1 class="govuk-heading-l">Sign in to the demo</h1>
+        <p class="govuk-body">Choose a sign-in route to try it with a fictional account.</p>
+        {% for option in providers %}
+          <h2 class="govuk-heading-m govuk-!-margin-bottom-1">
+            <a class="govuk-link" href="/sign-in/{{ option.id }}">{{ option.label }}</a>
+          </h2>
+          <p class="govuk-body">{{ option.description }}</p>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

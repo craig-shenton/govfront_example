@@ -1,0 +1,157 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary.length %}
+        {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorSummary }) }}
+      {% endif %}
+      {% if notice %}
+        {{ govukNotificationBanner({ type: "success", text: notice }) }}
+      {% endif %}
+
+      {% if collection %}
+        <span class="govuk-caption-l">{{ (collection.draft or collection.published).title }}</span>
+      {% endif %}
+      <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+
+      {% if collection %}
+        <p class="govuk-body">
+          {% if collection.archivedAt %}
+            {{ govukTag({ text: "Archived", classes: "govuk-tag--grey" }) }}
+          {% else %}
+            {% if collection.published %}
+              {{ govukTag({ text: "Version " ~ collection.published.number ~ " published", classes: "govuk-tag--green" }) }}
+            {% endif %}
+            {% if collection.draft %}
+              {{ govukTag({ text: "Draft", classes: "govuk-tag--blue" }) }}
+            {% endif %}
+          {% endif %}
+        </p>
+        <ul class="govuk-list govuk-list--spaced">
+          <li><a class="govuk-link" href="{{ editorPath }}/preview">{{ "Preview saved draft" if collection.draft else "Preview published version" }}</a></li>
+          <li><a class="govuk-link" href="{{ editorPath }}/access">Manage access</a></li>
+          {% if not collection.archivedAt %}
+            <li><a class="govuk-link" href="{{ editorPath }}/archive">Archive this collection</a></li>
+          {% endif %}
+        </ul>
+      {% endif %}
+
+      {% if collection.archivedAt %}
+        <p class="govuk-body">This collection is closed to new reports. Existing submissions are still available to reviewers with access.</p>
+      {% else %}
+        <form method="post" action="{{ editorPath ~ '/draft' if collection else editorBase }}" novalidate>
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+          {% if source %}
+            <input type="hidden" name="versionId" value="{{ source.id }}">
+            <input type="hidden" name="revision" value="{{ source.revision }}">
+          {% endif %}
+          <button type="submit" name="action" value="save" hidden>Save draft</button>
+
+          {{ govukInput({
+            id: "title",
+            name: "title",
+            value: values.title,
+            label: { text: "Collection name", classes: "govuk-label--m" },
+            attributes: { maxlength: 120 },
+            errorMessage: { text: fieldErrors.title } if fieldErrors.title
+          }) }}
+
+          {{ govukTextarea({
+            id: "description",
+            name: "description",
+            value: values.description,
+            label: { text: "Description (optional)", classes: "govuk-label--m" },
+            hint: { text: "This appears on the collection start page." },
+            attributes: { maxlength: 1000 },
+            rows: 4,
+            errorMessage: { text: fieldErrors.description } if fieldErrors.description
+          }) }}
+
+          <h2 class="govuk-heading-m"{% if availableModules.length == 1 %} id="moduleKey" tabindex="-1"{% endif %}>Modules</h2>
+          <p class="govuk-body">Respondents see modules in the order shown. Save your changes before previewing or publishing.</p>
+          {% if selectedModules.length %}
+            <ol class="govuk-list govuk-list--number">
+              {% for module in selectedModules %}
+                <li class="govuk-!-margin-bottom-4">
+                  <input type="hidden" name="modules" value="{{ module.key }}">
+                  <strong>{{ module.title }}</strong>
+                  {% if module.description %}<p class="govuk-body govuk-!-margin-bottom-2">{{ module.description }}</p>{% endif %}
+                  <div class="govuk-button-group govuk-!-margin-bottom-0">
+                    {% if not loop.first %}
+                      {{ govukButton({
+                        text: "Move up",
+                        name: "action",
+                        value: "up:" ~ module.key,
+                        classes: "govuk-button--secondary govuk-!-font-size-16",
+                        attributes: { "aria-label": "Move " ~ module.title ~ " up" }
+                      }) }}
+                    {% endif %}
+                    {% if not loop.last %}
+                      {{ govukButton({
+                        text: "Move down",
+                        name: "action",
+                        value: "down:" ~ module.key,
+                        classes: "govuk-button--secondary govuk-!-font-size-16",
+                        attributes: { "aria-label": "Move " ~ module.title ~ " down" }
+                      }) }}
+                    {% endif %}
+                    {{ govukButton({
+                      text: "Remove",
+                      name: "action",
+                      value: "remove:" ~ module.key,
+                      classes: "govuk-button--secondary govuk-!-font-size-16",
+                      attributes: { "aria-label": "Remove " ~ module.title }
+                    }) }}
+                  </div>
+                </li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <p class="govuk-body">No modules have been added.</p>
+          {% endif %}
+
+          {% if availableModules.length > 1 %}
+            {{ govukSelect({
+              id: "moduleKey",
+              name: "moduleKey",
+              label: { text: "Choose a module to add" },
+              items: availableModules,
+              errorMessage: { text: fieldErrors.moduleKey } if fieldErrors.moduleKey
+            }) }}
+            {{ govukButton({ text: "Add module", name: "action", value: "add", classes: "govuk-button--secondary" }) }}
+          {% elif fieldErrors.moduleKey %}
+            <p class="govuk-error-message" role="alert"><span class="govuk-visually-hidden">Error:</span> {{ fieldErrors.moduleKey }}</p>
+          {% endif %}
+
+          <div class="govuk-button-group">
+            {{ govukButton({ text: "Save draft", name: "action", value: "save" }) }}
+          </div>
+        </form>
+      {% endif %}
+
+      {% if collection %}
+        <h2 class="govuk-heading-m">Collection history</h2>
+        {% if audit.length %}
+          <ul class="govuk-list govuk-list--spaced">
+            {% for entry in audit %}
+              <li>
+                <strong>{{ entry.label }}</strong> by {{ entry.actorId }} on {{ entry.time }}
+                {% if entry.details %}<br>{{ entry.details }}{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="govuk-body">No changes have been recorded.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

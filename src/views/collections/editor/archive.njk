@@ -1,0 +1,23 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l">{{ title }}</span>
+      <h1 class="govuk-heading-l">Archive collection</h1>
+      {% if archivedAt %}
+        <p class="govuk-body">This collection is already archived.</p>
+      {% else %}
+        <p class="govuk-body">Archiving closes this collection to new responses. In-progress drafts can still be finished. Existing submissions remain available to reviewers with access.</p>
+        <form method="post" action="{{ editorPath }}/archive">
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+          <div class="govuk-button-group">
+            {{ govukButton({ text: "Archive collection", classes: "govuk-button--warning" }) }}
+            <a class="govuk-link" href="{{ backLinkHref }}">Cancel</a>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

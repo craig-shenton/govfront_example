@@ -9,11 +9,22 @@
       <span class="govuk-caption-l">Submission record</span>
       <h1 class="govuk-heading-l">{{ submission.reference }}</h1>
 
+      {% if version %}
+        <p class="govuk-body">{{ version.title }} · Version {{ version.number }}</p>
+      {% endif %}
       <p class="govuk-body">
-        {{ govukTag({ text: submission.categoryLabel }) }}
+        {% if submission.categoryLabel %}
+          {{ govukTag({ text: submission.categoryLabel }) }}
+        {% endif %}
         <span class="govuk-body-s govuk-!-margin-left-2">Submitted {{ submission.createdAtFormatted }}</span>
       </p>
 
+      {% if answerSections.length %}
+        {% for section in answerSections %}
+          <h2 class="govuk-heading-m">{{ section.title }}</h2>
+          {{ govukSummaryList({ rows: section.rows }) }}
+        {% endfor %}
+      {% else %}
       {% set topicsHtml %}
         <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
           {% for label in submission.topicLabels %}
@@ -58,16 +69,24 @@
           }
         ]
       }) }}
+      {% endif %}
 
-      <form method="post" action="/submissions/{{ submission.reference }}/delete">
-        <div class="govuk-button-group">
-          {{ govukButton({
-            text: "Delete submission",
-            classes: "govuk-button--warning"
-          }) }}
-          <a class="govuk-link" href="/submissions">Return to all submissions</a>
-        </div>
-      </form>
+      {% if permissions.canDelete %}
+        <form method="post" action="{{ collectionBasePath }}/submissions/{{ submission.reference }}/delete">
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+          <div class="govuk-button-group">
+            {{ govukButton({
+              text: "Delete submission",
+              classes: "govuk-button--warning"
+            }) }}
+            <a class="govuk-link" href="{{ collectionBasePath }}/submissions">Return to all submissions</a>
+          </div>
+        </form>
+      {% else %}
+        <p class="govuk-body">
+          <a class="govuk-link" href="{{ collectionBasePath }}/submissions">Return to all submissions</a>
+        </p>
+      {% endif %}
     </div>
   </div>
 {% endblock %}

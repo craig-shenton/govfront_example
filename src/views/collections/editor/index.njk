@@ -1,0 +1,35 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+
+{% block content %}
+  <h1 class="govuk-heading-xl">Manage collections</h1>
+
+  {% if permissions.canCreateCollections %}
+    {{ govukButton({ text: "Create a collection", href: editorBase ~ "/new" }) }}
+  {% endif %}
+
+  {% if collections.length %}
+    <ul class="govuk-list govuk-list--spaced">
+      {% for collection in collections %}
+        <li class="govuk-!-margin-bottom-5">
+          <h2 class="govuk-heading-m govuk-!-margin-bottom-1">
+            <a class="govuk-link" href="{{ collection.url }}">{{ collection.title }}</a>
+          </h2>
+          {% if collection.archivedAt %}
+            {{ govukTag({ text: "Archived", classes: "govuk-tag--grey" }) }}
+          {% else %}
+            {% if collection.published %}
+              {{ govukTag({ text: "Version " ~ collection.published.number ~ " published", classes: "govuk-tag--green" }) }}
+            {% endif %}
+            {% if collection.draft %}
+              {{ govukTag({ text: "Draft", classes: "govuk-tag--blue" }) }}
+            {% endif %}
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="govuk-body">You do not manage any collections in this workspace.</p>
+  {% endif %}
+{% endblock %}

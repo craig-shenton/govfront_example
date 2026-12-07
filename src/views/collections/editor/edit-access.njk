@@ -1,0 +1,35 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary.length %}
+        {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorSummary }) }}
+      {% endif %}
+      <span class="govuk-caption-l">{{ title }}</span>
+      <h1 class="govuk-heading-l">Change collection access</h1>
+      <p class="govuk-body"><strong>{{ account.id }}</strong> ({{ account.displayName }})</p>
+
+      <form method="post" action="{{ formAction }}">
+        <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+        <input type="hidden" name="previousRoles" value="{{ previousRoles }}">
+        {{ govukCheckboxes({
+          idPrefix: "roles",
+          name: "roles",
+          fieldset: { legend: { text: "Permissions for this collection", classes: "govuk-fieldset__legend--m" } },
+          hint: { text: "Clear all permissions to remove this account’s access." },
+          errorMessage: { text: roleError } if roleError,
+          items: roleOptions
+        }) }}
+
+        <div class="govuk-button-group">
+          {{ govukButton({ text: "Save access" }) }}
+          <a class="govuk-link" href="{{ backLinkHref }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "form-step.njk" %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+
+{% block fields %}
+  {{ govukInput({
+    id: "serviceName",
+    name: "serviceName",
+    label: { text: "Which service was affected?", classes: "govuk-label--m" },
+    value: values.serviceName,
+    errorMessage: { text: errors.serviceName } if errors.serviceName
+  }) }}
+
+  {% set eventDateLabel = "When did the disruption begin?" %}
+  {% include "form-event-date.njk" %}
+
+  {% set impactItems = [] %}
+  {% for impact in impacts %}
+    {% set _ = impactItems.push({ value: impact.value, text: impact.text, checked: values.impact == impact.value }) %}
+  {% endfor %}
+  {{ govukRadios({
+    idPrefix: "impact",
+    name: "impact",
+    fieldset: { legend: { text: "What was the impact?", classes: "govuk-fieldset__legend--m" } },
+    items: impactItems,
+    errorMessage: { text: errors.impact } if errors.impact
+  }) }}
+
+  {{ govukCharacterCount({
+    id: "summary",
+    name: "summary",
+    maxlength: 1000,
+    rows: 6,
+    value: values.summary,
+    label: { text: "Describe what happened", classes: "govuk-label--m" },
+    hint: { text: "Use fictional information. Do not enter patient details." },
+    errorMessage: { text: errors.summary } if errors.summary
+  }) }}
+{% endblock %}

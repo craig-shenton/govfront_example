@@ -1,4 +1,6 @@
 import express from 'express';
+import { requireCsrfToken, requirePermission } from '../auth/access.js';
+import { getAnswerSections } from '../collections/formModules.js';
 import { SUBMISSION_CATEGORIES } from '../constants/formOptions.js';
 
 /**
@@ -7,14 +9,27 @@ import { SUBMISSION_CATEGORIES } from '../constants/formOptions.js';
  */
 export function createAdminRoutes(db) {
   const router = express.Router();
+  router.use('/submissions', requirePermission('canReview'));
 
   router.get('/submissions', (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
 
-    const submissions = db.listSubmissions({ search, category, limit: 200 });
-    const filteredCount = db.countSubmissions({ search, category });
-    const stats = db.getStats();
+    const filters = { ...req.access.scope, search, category };
+    const { collectionId, workspaceId } = req.access.scope;
+    const collection = db.getCollection(collectionId, workspaceId);
+    const versions = new Map();
+    const submissions = db.listSubmissions({ ...filters, limit: 200 }).map((submission) => {
+      const versionId = submission.collectionVersionId;
+      if (versionId && !versions.has(versionId)) {
+        versions.set(versionId, db.getCollectionVersion(collectionId, versionId, workspaceId));
+      }
+      return { ...submission, versionNumber: versions.get(versionId)?.number };
+    });
+    const filteredCount = db.countSubmissions(filters);
+    const stats = db.getStats(req.access.scope);
+    const hasCategories = collection?.published?.modules.includes('submission-details') ||
+      SUBMISSION_CATEGORIES.some(({ value }) => stats.byCategory[value] > 0);
 
     const exportParams = new URLSearchParams();
     if (search) exportParams.set('search', search);
@@ -25,20 +40,22 @@ export function createAdminRoutes(db) {
       pageTitle: 'Collected submissions',
       currentSection: 'submissions',
       submissions,
+      collectionTitle: collection?.published?.title,
+      archived: Boolean(collection?.archivedAt),
       filteredCount,
       stats,
-      categories: SUBMISSION_CATEGORIES,
+      categories: hasCategories ? SUBMISSION_CATEGORIES : [],
       filters: { search, category },
       exportQuery,
       deletedReference: typeof req.query.deleted === 'string' ? req.query.deleted : ''
     });
   });
 
-  router.get('/submissions/export.csv', (req, res) => {
+  router.get('/submissions/export.csv', requirePermission('canExport'), (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
 
-    const csv = db.exportSubmissionsCsv({ search, category });
+    const csv = db.exportSubmissionsCsv({ ...req.access.scope, search, category });
     const dateStamp = new Date().toISOString().slice(0, 10);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -49,11 +66,11 @@ export function createAdminRoutes(db) {
     res.send(csv);
   });
 
-  router.get('/submissions/export.json', (req, res) => {
+  router.get('/submissions/export.json', requirePermission('canExport'), (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
 
-    const items = db.listSubmissions({ search, category, limit: 10000 });
+    const items = db.listSubmissions({ ...req.access.scope, search, category, limit: 10000 });
     const dateStamp = new Date().toISOString().slice(0, 10);
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -65,7 +82,7 @@ export function createAdminRoutes(db) {
   });
 
   router.get('/submissions/:reference', (req, res) => {
-    const submission = db.getSubmissionByReference(req.params.reference);
+    const submission = db.getSubmissionByReference(req.params.reference, req.access.scope);
     if (!submission) {
       return res.status(404).render('error.njk', {
         pageTitle: 'Submission not found',
@@ -75,18 +92,24 @@ export function createAdminRoutes(db) {
       });
     }
 
+    const { collectionId, workspaceId } = req.access.scope;
+    const version = submission.collectionVersionId
+      ? db.getCollectionVersion(collectionId, submission.collectionVersionId, workspaceId)
+      : null;
     return res.render('submissions/detail.njk', {
       pageTitle: `Submission ${submission.reference}`,
       currentSection: 'submissions',
-      backLinkHref: '/submissions',
+      backLinkHref: `${res.locals.collectionBasePath}/submissions`,
       backLinkText: 'Back to all submissions',
-      submission
+      submission,
+      version,
+      answerSections: version ? getAnswerSections(version, submission.answers) : []
     });
   });
 
-  router.post('/submissions/:reference/delete', (req, res) => {
+  router.post('/submissions/:reference/delete', requirePermission('canDelete'), requireCsrfToken, (req, res) => {
     const { reference } = req.params;
-    const deleted = db.deleteSubmissionByReference(reference);
+    const deleted = db.deleteSubmissionByReference(reference, req.access.scope);
     if (!deleted) {
       return res.status(404).render('error.njk', {
         pageTitle: 'Submission not found',
@@ -96,7 +119,7 @@ export function createAdminRoutes(db) {
       });
     }
 
-    return res.redirect(`/submissions?deleted=${encodeURIComponent(reference)}`);
+    return res.redirect(`${res.locals.collectionBasePath}/submissions?deleted=${encodeURIComponent(reference)}`);
   });
 
   return router;

@@ -1,74 +1,48 @@
-{% extends "layout.njk" %}
-{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% extends "form-step.njk" %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
-{% from "govuk/components/button/macro.njk" import govukButton %}
 
-{% block content %}
-  <div class="govuk-grid-row">
-    <div class="govuk-grid-column-two-thirds">
-      {% if errorSummary and errorSummary.length %}
-        {{ govukErrorSummary({
-          titleText: "There is a problem",
-          errorList: errorSummary
-        }) }}
-      {% endif %}
+{% block fields %}
+  {% set topicItems = [] %}
+  {% for topic in topicOptions %}
+    {% set _ = topicItems.push({
+      value: topic.value,
+      text: topic.text,
+      checked: topic.value in (values.topics or [])
+    }) %}
+  {% endfor %}
 
-      <span class="govuk-caption-l">Step 3 of 3</span>
-      <h1 class="govuk-heading-l">Topics and declaration</h1>
+  {{ govukCheckboxes({
+    idPrefix: "topics",
+    name: "topics",
+    fieldset: {
+      legend: {
+        text: "Which topic areas apply to this submission?",
+        classes: "govuk-fieldset__legend--m"
+      }
+    },
+    hint: {
+      text: "Select all that apply"
+    },
+    items: topicItems,
+    errorMessage: { text: errors.topics } if errors.topics
+  }) }}
 
-      <form method="post" action="/questions/preferences" novalidate>
-        {% if returnTo %}
-          <input type="hidden" name="returnTo" value="{{ returnTo }}">
-        {% endif %}
-
-        {% set topicItems = [] %}
-        {% for topic in topicOptions %}
-          {% set _ = topicItems.push({
-            value: topic.value,
-            text: topic.text,
-            checked: topic.value in (values.topics or [])
-          }) %}
-        {% endfor %}
-
-        {{ govukCheckboxes({
-          idPrefix: "topics",
-          name: "topics",
-          fieldset: {
-            legend: {
-              text: "Which topic areas apply to this submission?",
-              classes: "govuk-fieldset__legend--m"
-            }
-          },
-          hint: {
-            text: "Select all that apply"
-          },
-          items: topicItems,
-          errorMessage: { text: errors.topics } if errors.topics
-        }) }}
-
-        {{ govukCheckboxes({
-          idPrefix: "declarationConfirmed",
-          name: "declarationConfirmed",
-          fieldset: {
-            legend: {
-              text: "Declaration",
-              classes: "govuk-fieldset__legend--m"
-            }
-          },
-          items: [
-            {
-              value: "yes",
-              text: "I confirm that the information provided in this submission is accurate to the best of my knowledge",
-              checked: values.declarationConfirmed
-            }
-          ],
-          errorMessage: { text: errors.declarationConfirmed } if errors.declarationConfirmed
-        }) }}
-
-        {{ govukButton({
-          text: "Continue"
-        }) }}
-      </form>
-    </div>
-  </div>
+  {{ govukCheckboxes({
+    idPrefix: "declarationConfirmed",
+    name: "declarationConfirmed",
+    fieldset: {
+      legend: {
+        text: "Declaration",
+        classes: "govuk-fieldset__legend--m"
+      }
+    },
+    items: [
+      {
+        value: "yes",
+        text: "I confirm that the information provided in this submission is accurate to the best of my knowledge",
+        checked: values.declarationConfirmed
+      }
+    ],
+    errorMessage: { text: errors.declarationConfirmed } if errors.declarationConfirmed
+  }) }}
 {% endblock %}

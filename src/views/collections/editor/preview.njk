@@ -1,0 +1,33 @@
+{% extends "layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l">{{ "Saved draft" if collection.draft else "Published version " ~ version.number }}</span>
+      <h1 class="govuk-heading-l">Preview {{ version.title }}</h1>
+      {% if version.description %}<p class="govuk-body app-pre-wrap">{{ version.description }}</p>{% endif %}
+      <p class="govuk-body">Previewing this collection does not create a draft response or submit answers.</p>
+
+      <h2 class="govuk-heading-m">Modules</h2>
+      <ol class="govuk-list govuk-list--number govuk-list--spaced">
+        {% for module in modules %}
+          <li>
+            <a class="govuk-link" href="{{ editorPath }}/preview/{{ module.key }}">{{ module.title }}</a>
+            {% if module.description %}<br>{{ module.description }}{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+
+      {% if collection.draft and not collection.archivedAt %}
+        <p class="govuk-body">New respondents will use this version once it is published. Existing drafts and submissions keep their original version.</p>
+        <form method="post" action="{{ editorPath }}/publish">
+          <input type="hidden" name="csrfToken" value="{{ csrfToken }}">
+          <input type="hidden" name="versionId" value="{{ version.id }}">
+          <input type="hidden" name="revision" value="{{ version.revision }}">
+          {{ govukButton({ text: "Publish version " ~ version.number }) }}
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

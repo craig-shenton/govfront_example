@@ -9,14 +9,16 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-full">
-      {% if deletedReference %}
+      {% if permissions.canDelete and deletedReference %}
         {{ govukNotificationBanner({
           type: "success",
           text: "Submission " + deletedReference + " has been deleted."
         }) }}
       {% endif %}
 
+      {% if collectionTitle %}<span class="govuk-caption-xl">{{ collectionTitle }}</span>{% endif %}
       <h1 class="govuk-heading-xl">Collected submissions</h1>
+      {% if archived %}<p class="govuk-body">{{ govukTag({ text: "Archived collection", classes: "govuk-tag--grey" }) }}</p>{% endif %}
 
       <div class="govuk-grid-row">
         <div class="govuk-grid-column-one-quarter">
@@ -25,6 +27,7 @@
             <span class="govuk-body-s">Total submissions</span>
           </div>
         </div>
+        {% if categories.length %}
         <div class="govuk-grid-column-one-quarter">
           <div class="app-stat-card">
             <span class="govuk-heading-l app-stat-card__value">{{ stats.byCategory["service-feedback"] or 0 }}</span>
@@ -43,11 +46,12 @@
             <span class="govuk-body-s">Data quality issues</span>
           </div>
         </div>
+        {% endif %}
       </div>
 
       <div class="app-filter-panel">
-        <h2 class="govuk-heading-m">Filter and export</h2>
-        <form method="get" action="/submissions" class="govuk-grid-row">
+        <h2 class="govuk-heading-m">{{ "Filter and export" if permissions.canExport else "Filter submissions" }}</h2>
+        <form method="get" action="{{ collectionBasePath }}/submissions" class="govuk-grid-row">
           <div class="govuk-grid-column-one-half">
             {{ govukInput({
               id: "search",
@@ -56,6 +60,7 @@
               value: filters.search
             }) }}
           </div>
+          {% if categories.length %}
           <div class="govuk-grid-column-one-third">
             {% set selectItems = [{ value: "", text: "All categories", selected: not filters.category }] %}
             {% for cat in categories %}
@@ -73,20 +78,23 @@
               items: selectItems
             }) }}
           </div>
+          {% endif %}
           <div class="govuk-grid-column-full">
             <div class="govuk-button-group">
               {{ govukButton({
                 text: "Apply filters"
               }) }}
               {% if filters.search or filters.category %}
-                <a class="govuk-link" href="/submissions">Clear filters</a>
+                <a class="govuk-link" href="{{ collectionBasePath }}/submissions">Clear filters</a>
               {% endif %}
-              <a class="govuk-button govuk-button--secondary" href="/submissions/export.csv{{ exportQuery }}">
-                Download CSV
-              </a>
-              <a class="govuk-button govuk-button--secondary" href="/submissions/export.json{{ exportQuery }}">
-                Download JSON
-              </a>
+              {% if permissions.canExport %}
+                <a class="govuk-button govuk-button--secondary" href="{{ collectionBasePath }}/submissions/export.csv{{ exportQuery }}">
+                  Download CSV
+                </a>
+                <a class="govuk-button govuk-button--secondary" href="{{ collectionBasePath }}/submissions/export.json{{ exportQuery }}">
+                  Download JSON
+                </a>
+              {% endif %}
             </div>
           </div>
         </form>
@@ -100,33 +108,37 @@
         {% set tableRows = [] %}
         {% for item in submissions %}
           {% set refLink %}
-            <a class="govuk-link" href="/submissions/{{ item.reference }}">{{ item.reference }}</a>
+            <a class="govuk-link" href="{{ collectionBasePath }}/submissions/{{ item.reference }}">{{ item.reference }}</a>
           {% endset %}
           {% set categoryTag %}
-            {{ govukTag({ text: item.categoryLabel }) }}
+            {% if item.categoryLabel %}{{ govukTag({ text: item.categoryLabel }) }}{% else %}—{% endif %}
           {% endset %}
-          {% set _ = tableRows.push([
+          {% set cells = [
             { html: refLink },
-            { text: item.fullName },
-            { html: categoryTag },
-            { text: item.eventDateFormatted },
+            { text: item.fullName or "—" },
+            { text: item.versionNumber or "—" }
+          ] %}
+          {% if categories.length %}{% set _ = cells.push({ html: categoryTag }) %}{% endif %}
+          {% set _ = cells.push(
+            { text: item.eventDateFormatted or "—" },
             { text: item.createdAtFormatted }
-          ]) %}
+          ) %}
+          {% set _ = tableRows.push(cells) %}
         {% endfor %}
 
+        {% set headings = [{ text: "Reference" }, { text: "Submitted by" }, { text: "Version" }] %}
+        {% if categories.length %}{% set _ = headings.push({ text: "Category" }) %}{% endif %}
+        {% set _ = headings.push({ text: "Event date" }, { text: "Submitted at" }) %}
         {{ govukTable({
-          head: [
-            { text: "Reference" },
-            { text: "Submitted by" },
-            { text: "Category" },
-            { text: "Event date" },
-            { text: "Submitted at" }
-          ],
+          head: headings,
           rows: tableRows
         }) }}
       {% else %}
         <p class="govuk-body">
-          No submissions match the current filter. <a class="govuk-link" href="/questions/personal-details">Submit a new report</a>.
+          No submissions match the current filter.
+          {% if permissions.canSubmit and not archived %}
+            <a class="govuk-link" href="{{ (collectionBasePath ~ '/start') if collectionBasePath else '/' }}">Submit a new report</a>.
+          {% endif %}
         </p>
       {% endif %}
     </div>

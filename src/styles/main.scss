@@ -3,6 +3,27 @@
   $govuk-font-family: (Arial, sans-serif)
 );
 
+.app-header__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: govuk.govuk-spacing(3);
+
+  > .govuk-header__logo {
+    flex: none;
+    width: auto;
+    padding-right: 0;
+  }
+}
+
+.app-header__account-link {
+  @include govuk.govuk-font($size: 16, $weight: bold);
+  padding: govuk.govuk-spacing(2) 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-decoration: underline;
+}
+
 .app-stat-card {
   border-top: 4px solid govuk.govuk-colour("blue");
   background-color: govuk.govuk-colour("light-grey");

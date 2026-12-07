@@ -5,8 +5,12 @@ import express from 'express';
 import session from 'express-session';
 import helmet from 'helmet';
 import nunjucks from 'nunjucks';
+import { attachAccess, selectCollection } from './auth/access.js';
 import { createDatabase } from './db/database.js';
 import { createAdminRoutes } from './routes/adminRoutes.js';
+import { createAuthRoutes } from './routes/authRoutes.js';
+import { createCollectionDirectory } from './routes/collectionDirectory.js';
+import { createCollectionEditorRoutes } from './routes/collectionEditorRoutes.js';
 import { createFormRoutes } from './routes/formRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,19 +21,21 @@ const rootDir = path.resolve(__dirname, '..');
  * @param {object} [options]
  * @param {string} [options.dbPath]
  * @param {string} [options.sessionSecret]
- * @param {object[]} [options.initialSubmissions] Submissions to add if the database is empty
+ * @param {object[]} [options.initialSubmissions] Examples for a new demo workspace or an empty local database
+ * @param {boolean} [options.isolateDemo] Give each visitor a separate demo workspace
  */
 export function createApp({
   dbPath = path.join(rootDir, 'data', 'submissions.sqlite'),
   sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
-  initialSubmissions = []
+  initialSubmissions = [],
+  isolateDemo = false
 } = {}) {
   const app = express();
   const onRender = process.env.RENDER === 'true';
   if (onRender) {
     app.set('trust proxy', 1);
   }
-  const db = createDatabase(dbPath, { initialSubmissions });
+  const db = createDatabase(dbPath, { initialSubmissions: isolateDemo ? [] : initialSubmissions });
 
   app.locals.db = db;
 
@@ -88,6 +94,11 @@ export function createApp({
   app.set('view engine', 'njk');
   app.set('nunjucksEnv', nunjucksEnv);
 
+  app.use(attachAccess(db, { isolateDemo }));
+  app.use('/', createAuthRoutes(db, { isolateDemo, initialSubmissions }));
+  app.get('/collections', createCollectionDirectory(db));
+  app.use('/manage/collections', createCollectionEditorRoutes(db));
+  app.use('/collections/:collectionId', selectCollection(db), createFormRoutes(db), createAdminRoutes(db));
   app.use('/', createFormRoutes(db));
   app.use('/', createAdminRoutes(db));
 

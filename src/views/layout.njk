@@ -22,28 +22,37 @@
 {% block header %}
   <header class="govuk-header">
     <div class="govuk-header__container govuk-width-container">
-      <div class="govuk-header__logo">
-        <a class="govuk-header__link govuk-header__link--homepage" href="/">
-          <span class="govuk-header__product-name govuk-!-font-weight-bold">DEMO</span><span class="govuk-visually-hidden"> home</span>
-        </a>
+      <div class="app-header__row">
+        <div class="govuk-header__logo">
+          <a class="govuk-header__link govuk-header__link--homepage" href="/">
+            <span class="govuk-header__product-name govuk-!-font-weight-bold">DEMO</span><span class="govuk-visually-hidden"> home</span>
+          </a>
+        </div>
+        {% if currentAccount %}
+          <a class="govuk-header__link app-header__account-link" href="/account"{% if currentSection == 'account' %} aria-current="page"{% endif %}>{{ currentAccount.id }}<span class="govuk-visually-hidden">, your account</span></a>
+        {% else %}
+          <a class="govuk-header__link app-header__account-link" href="/sign-in">Sign in</a>
+        {% endif %}
       </div>
     </div>
   </header>
+  {% set navigation = [] %}
+  {% if currentAccount %}
+    {% set _ = navigation.push({ href: "/collections", text: "Collections", current: currentSection == "collections" }) %}
+  {% endif %}
+  {% if permissions.canSubmit %}
+    {% set _ = navigation.push({ href: (collectionBasePath ~ "/start") if collectionBasePath else "/", text: "Start submission", current: currentSection == "form" }) %}
+  {% endif %}
+  {% if permissions.canReview %}
+    {% set _ = navigation.push({ href: collectionBasePath ~ "/submissions", text: "View submissions", current: currentSection == "submissions" }) %}
+  {% endif %}
+  {% if permissions.canManageCollections %}
+    {% set _ = navigation.push({ href: "/manage/collections", text: "Manage collections", current: currentSection == "manage-collections" }) %}
+  {% endif %}
   {{ govukServiceNavigation({
     serviceName: serviceName,
     serviceUrl: "/",
-    navigation: [
-      {
-        href: "/",
-        text: "Start submission",
-        current: currentSection == "form"
-      },
-      {
-        href: "/submissions",
-        text: "View submissions",
-        current: currentSection == "submissions"
-      }
-    ]
+    navigation: navigation
   }) }}
 {% endblock %}
 
@@ -52,7 +61,7 @@
     tag: {
       text: "Beta"
     },
-    html: 'This is a data collection service. <a class="govuk-link" href="/submissions">View collected submissions</a>.'
+    text: "This is a demonstration. Use fictional information only."
   }) }}
 
   {% if backLinkHref %}
@@ -68,7 +77,7 @@
     <div class="govuk-width-container">
       <div class="govuk-footer__meta">
         <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
-          Unofficial demo. Submissions are public. Use fictional information only.
+          Unofficial demo.
         </div>
         <div class="govuk-footer__meta-item">
           <a class="govuk-footer__link" href="https://github.com/craig-shenton/govfront_example">Source code</a>
